@@ -1,5 +1,6 @@
 const nodemailer = require('nodemailer');
 
+const clientUrl = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/+$/, '');
 const emailUser = process.env.EMAIL_USER;
 const emailPass = process.env.EMAIL_PASS;
 const emailClientId = process.env.EMAIL_CLIENT_ID || process.env.CLIENT_ID;
@@ -118,7 +119,7 @@ async function sendTransactionFailureEmail(userEmail, name, amount, toAccount) {
 }
 
 async function sendResetPasswordEmail(userEmail, name, token) {
-    const resetUrl = `http://localhost:5173/?resetToken=${token}`;
+    const resetUrl = `${clientUrl}/?resetToken=${token}`;
     const subject = 'Reset Your Ledger Bank Password';
     const text = `Hello ${name},\n\nYou requested a password reset. Please click the following link to reset your password:\n\n${resetUrl}\n\nThis link will expire in 1 hour.\n\nBest regards,\nThe Ledger Bank Team`;
     const html = `<p>Hello ${name},</p><p>You requested a password reset. Please click the link below to reset your password:</p><p><a href="${resetUrl}">${resetUrl}</a></p><p>This link will expire in 1 hour.</p><p>Best regards,<br>The Ledger Bank Team</p>`;
