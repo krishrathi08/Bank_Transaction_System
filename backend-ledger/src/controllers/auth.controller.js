@@ -19,10 +19,17 @@ function getGoogleClient() {
     return new OAuth2Client(process.env.GOOGLE_CLIENT_ID)
 }
 
+const authCookieOptions = {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: 3 * 24 * 60 * 60 * 1000
+}
+
 function issueAuthResponse(res, user, statusCode = 200) {
     const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, { expiresIn: "3d" })
 
-    res.cookie("token", token)
+    res.cookie("token", token, authCookieOptions)
 
     return res.status(statusCode).json({
         user: {
@@ -193,8 +200,8 @@ async function userLogoutController(req, res) {
         token: token
     })
 
-    res.clearCookie("token")
-    res.clearCookie("token", { httpOnly: true, sameSite: "lax" })
+    const { maxAge, ...clearOptions } = authCookieOptions
+    res.clearCookie("token", clearOptions)
 
     res.status(200).json({
         message: "User logged out successfully"
