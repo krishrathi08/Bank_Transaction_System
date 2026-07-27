@@ -1,3 +1,5 @@
+const PDFDocument = require("pdfkit")
+const ledgerModel = require("../models/ledger.model")
 const accountModel = require("../models/account.model")
 const transactionModel = require("../models/transaction.model")
 
@@ -116,8 +118,6 @@ async function exportStatementPdfController(req, res) {
         if (!account) {
             return res.status(404).json({ message: "Account not found" })
         }
-
-        const ledgerModel = require("../models/ledger.model")
         const ledgerEntries = await ledgerModel.find({ account: account._id })
             .populate({
                 path: "transaction",
@@ -144,8 +144,6 @@ async function exportStatementPdfController(req, res) {
                 : runningBalance + entry.amount
             return enrichedEntry
         })
-
-        const PDFDocument = require("pdfkit")
         const doc = new PDFDocument({ margin: 50 })
 
         res.setHeader("Content-Type", "application/pdf")

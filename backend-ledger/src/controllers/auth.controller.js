@@ -1,3 +1,4 @@
+const crypto = require("crypto")
 const userModel = require("../models/user.model")
 const jwt = require("jsonwebtoken")
 const emailService = require("../services/email.service")
@@ -221,8 +222,6 @@ async function forgotPasswordController(req, res) {
     if (!user) {
         return res.status(200).json({ message: "If that email exists in our records, a reset link has been sent." })
     }
-
-    const crypto = require("crypto")
     const token = crypto.randomBytes(20).toString("hex")
 
     user.resetPasswordToken = token

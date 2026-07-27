@@ -1,5 +1,8 @@
+const mongoose = require("mongoose")
 const transactionModel = require("../models/transaction.model")
 const accountModel = require("../models/account.model")
+const ledgerModel = require("../models/ledger.model")
+const userModel = require("../models/user.model")
 const emailService = require("../services/email.service")
 const { executeTransaction } = require("../services/transaction.service")
 
@@ -45,7 +48,6 @@ async function createTransaction(req, res) {
         })
     }
 
-    const userModel = require("../models/user.model")
     const user = await userModel.findById(req.user._id)
     const code = String(Math.floor(100000 + Math.random() * 900000))
 
@@ -269,9 +271,6 @@ async function verifyOtpController(req, res) {
         return res.status(400).json({ message: "TransactionId and OTP are required" })
     }
 
-    const userModel = require("../models/user.model")
-    const ledgerModel = require("../models/ledger.model")
-    const mongoose = require("mongoose")
 
     const user = await userModel.findById(req.user._id).select("+otpCode +otpExpires")
     if (!user || user.otpCode !== otp || !user.otpExpires || user.otpExpires < new Date()) {
