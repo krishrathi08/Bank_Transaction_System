@@ -5,6 +5,11 @@ const ledgerModel = require("../models/ledger.model")
 const userModel = require("../models/user.model")
 const emailService = require("../services/email.service")
 const { executeTransaction } = require("../services/transaction.service")
+const { parseAmount, AMOUNT_ERROR_MESSAGE } = require("../utils/validators")
+
+function rejectInvalidAmount(res) {
+    return res.status(400).json({ message: AMOUNT_ERROR_MESSAGE })
+}
 
 async function createTransaction(req, res) {
     const { fromAccount, toAccount, amount, idempotencyKey, note = "" } = req.body
@@ -13,6 +18,11 @@ async function createTransaction(req, res) {
         return res.status(400).json({
             message: "FromAccount, toAccount, amount and idempotencyKey are required"
         })
+    }
+
+    const parsedAmount = parseAmount(amount)
+    if (parsedAmount === null) {
+        return rejectInvalidAmount(res)
     }
 
     const ownedAccount = await accountModel.findOne({
@@ -27,7 +37,7 @@ async function createTransaction(req, res) {
     }
 
     const balance = await ownedAccount.getBalance()
-    if (balance < Number(amount)) {
+    if (balance < parsedAmount) {
         return res.status(400).json({
             message: `Insufficient balance. Current balance is ${balance}.`
         })
@@ -66,7 +76,7 @@ async function createTransaction(req, res) {
             initiatedBy: req.user._id,
             fromAccount,
             toAccount,
-            amount: Number(amount),
+            amount: parsedAmount,
             note,
             type: "TRANSFER",
             source: "MANUAL",
@@ -89,6 +99,11 @@ async function createTransaction(req, res) {
 async function createDepositController(req, res) {
     const { toAccount, amount, idempotencyKey, note = "" } = req.body
 
+    const parsedAmount = parseAmount(amount)
+    if (parsedAmount === null) {
+        return rejectInvalidAmount(res)
+    }
+
     const ownedAccount = await accountModel.findOne({
         _id: toAccount,
         user: req.user._id
@@ -104,7 +119,7 @@ async function createDepositController(req, res) {
         const { transaction } = await executeTransaction({
             initiatedBy: req.user._id,
             toAccountId: toAccount,
-            amount: Number(amount),
+            amount: parsedAmount,
             note,
             idempotencyKey,
             type: "DEPOSIT",
@@ -125,6 +140,11 @@ async function createDepositController(req, res) {
 async function createWithdrawalController(req, res) {
     const { fromAccount, amount, idempotencyKey, note = "" } = req.body
 
+    const parsedAmount = parseAmount(amount)
+    if (parsedAmount === null) {
+        return rejectInvalidAmount(res)
+    }
+
     const ownedAccount = await accountModel.findOne({
         _id: fromAccount,
         user: req.user._id
@@ -140,7 +160,7 @@ async function createWithdrawalController(req, res) {
         const { transaction } = await executeTransaction({
             initiatedBy: req.user._id,
             fromAccountId: fromAccount,
-            amount: Number(amount),
+            amount: parsedAmount,
             note,
             idempotencyKey,
             type: "WITHDRAWAL",
@@ -242,12 +262,17 @@ async function getFraudAlertsController(req, res) {
 async function createInitialFundsTransaction(req, res) {
     const { toAccount, amount, idempotencyKey } = req.body
 
+    const parsedAmount = parseAmount(amount)
+    if (parsedAmount === null) {
+        return rejectInvalidAmount(res)
+    }
+
     try {
         const { transaction } = await executeTransaction({
             initiatedBy: req.user._id,
             fromAccountId: null,
             toAccountId: toAccount,
-            amount: Number(amount),
+            amount: parsedAmount,
             idempotencyKey,
             type: "DEPOSIT",
             source: "SYSTEM"

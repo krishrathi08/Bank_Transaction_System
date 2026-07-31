@@ -1,14 +1,20 @@
 const scheduledPaymentModel = require("../models/scheduledPayment.model")
 const { executeTransaction, computeNextRunAt } = require("../services/transaction.service")
+const { parseAmount, AMOUNT_ERROR_MESSAGE } = require("../utils/validators")
 
 async function createScheduledPaymentController(req, res) {
     const { fromAccount, toAccount, amount, note = "", frequency = "ONCE", nextRunAt } = req.body
+
+    const parsedAmount = parseAmount(amount)
+    if (parsedAmount === null) {
+        return res.status(400).json({ message: AMOUNT_ERROR_MESSAGE })
+    }
 
     const schedule = await scheduledPaymentModel.create({
         user: req.user._id,
         fromAccount,
         toAccount,
-        amount,
+        amount: parsedAmount,
         note,
         frequency,
         nextRunAt
