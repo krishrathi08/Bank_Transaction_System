@@ -1,4 +1,5 @@
 const scheduledPaymentModel = require("../models/scheduledPayment.model")
+const accountModel = require("../models/account.model")
 const { executeTransaction, computeNextRunAt } = require("../services/transaction.service")
 const { parseAmount, AMOUNT_ERROR_MESSAGE } = require("../utils/validators")
 
@@ -8,6 +9,20 @@ async function createScheduledPaymentController(req, res) {
     const parsedAmount = parseAmount(amount)
     if (parsedAmount === null) {
         return res.status(400).json({ message: AMOUNT_ERROR_MESSAGE })
+    }
+
+    const sourceAccount = await accountModel.findOne({ _id: fromAccount, user: req.user._id })
+    if (!sourceAccount) {
+        return res.status(403).json({
+            message: "You can schedule payments only from your own accounts"
+        })
+    }
+
+    const destinationAccount = await accountModel.findById(toAccount)
+    if (!destinationAccount) {
+        return res.status(404).json({
+            message: "Destination account not found"
+        })
     }
 
     const schedule = await scheduledPaymentModel.create({
@@ -39,6 +54,12 @@ async function listScheduledPaymentsController(req, res) {
 async function updateScheduledPaymentStatusController(req, res) {
     const { scheduleId } = req.params
     const { status } = req.body
+
+    if (![ "ACTIVE", "PAUSED", "COMPLETED" ].includes(status)) {
+        return res.status(400).json({
+            message: "Status must be ACTIVE, PAUSED or COMPLETED"
+        })
+    }
 
     const schedule = await scheduledPaymentModel.findOneAndUpdate(
         { _id: scheduleId, user: req.user._id },
