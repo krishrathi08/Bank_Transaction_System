@@ -1,6 +1,7 @@
 const express = require("express")
 const cookieParser = require("cookie-parser")
 const { getDBStatus } = require("./config/db")
+const { notFoundMiddleware, errorMiddleware } = require("./middleware/error.middleware")
 
 
 
@@ -44,5 +45,8 @@ app.use("/api/beneficiaries", beneficiaryRoutes)
 app.use("/api/schedules", scheduledPaymentRoutes)
 app.use("/api/admin", adminRoutes)
 app.use("/api/reports", reportRoutes)
+
+app.use(notFoundMiddleware)
+app.use(errorMiddleware)
 
 module.exports = app
