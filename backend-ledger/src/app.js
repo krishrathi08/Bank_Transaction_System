@@ -7,6 +7,10 @@ const { notFoundMiddleware, errorMiddleware } = require("./middleware/error.midd
 
 const app = express()
 
+// Render and Vercel put a reverse proxy in front of the API; trust its X-Forwarded-* headers
+// (one hop) so req.ip is the real client address. Override with TRUST_PROXY if needed.
+app.set("trust proxy", process.env.TRUST_PROXY === undefined ? 1 : Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY)
+
 
 app.use(express.json())
 app.use(cookieParser())
