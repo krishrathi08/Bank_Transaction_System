@@ -6,6 +6,7 @@ const userModel = require("../models/user.model")
 const emailService = require("../services/email.service")
 const { executeTransaction } = require("../services/transaction.service")
 const { parseAmount, AMOUNT_ERROR_MESSAGE } = require("../utils/validators")
+const { OTP_TTL_MS, generateOtp, hashOtp, otpMatches } = require("../utils/otp")
 
 function rejectInvalidAmount(res) {
     return res.status(400).json({ message: AMOUNT_ERROR_MESSAGE })
@@ -59,10 +60,10 @@ async function createTransaction(req, res) {
     }
 
     const user = await userModel.findById(req.user._id)
-    const code = String(Math.floor(100000 + Math.random() * 900000))
+    const code = generateOtp()
 
-    user.otpCode = code
-    user.otpExpires = Date.now() + 300000 // 5 minutes
+    user.otpHash = hashOtp(code)
+    user.otpExpires = Date.now() + OTP_TTL_MS
     await user.save()
 
     try {
@@ -297,8 +298,8 @@ async function verifyOtpController(req, res) {
     }
 
 
-    const user = await userModel.findById(req.user._id).select("+otpCode +otpExpires")
-    if (!user || user.otpCode !== otp || !user.otpExpires || user.otpExpires < new Date()) {
+    const user = await userModel.findById(req.user._id).select("+otpHash +otpExpires")
+    if (!user || !otpMatches(String(otp), user.otpHash) || !user.otpExpires || user.otpExpires < new Date()) {
         return res.status(400).json({ message: "Invalid or expired OTP code" })
     }
 
@@ -326,7 +327,7 @@ async function verifyOtpController(req, res) {
     }
 
     // Clear user OTP
-    user.otpCode = undefined
+    user.otpHash = undefined
     user.otpExpires = undefined
     await user.save()
 

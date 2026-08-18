@@ -51,7 +51,7 @@ const userSchema = new mongoose.Schema({
         type: Date,
         select: false
     },
-    otpCode: {
+    otpHash: {
         type: String,
         select: false
     },
