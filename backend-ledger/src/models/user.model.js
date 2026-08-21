@@ -58,6 +58,17 @@ const userSchema = new mongoose.Schema({
     otpExpires: {
         type: Date,
         select: false
+    },
+    // The transfer this OTP can confirm, so a code issued for one transfer cannot approve another
+    otpTransaction: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "transaction",
+        select: false
+    },
+    otpAttempts: {
+        type: Number,
+        default: 0,
+        select: false
     }
 }, {
     timestamps: true

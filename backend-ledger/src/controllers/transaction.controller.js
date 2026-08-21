@@ -6,7 +6,7 @@ const userModel = require("../models/user.model")
 const emailService = require("../services/email.service")
 const { executeTransaction } = require("../services/transaction.service")
 const { parseAmount, AMOUNT_ERROR_MESSAGE } = require("../utils/validators")
-const { OTP_TTL_MS, generateOtp, hashOtp, otpMatches } = require("../utils/otp")
+const { OTP_TTL_MS, OTP_MAX_ATTEMPTS, generateOtp, hashOtp, otpMatches } = require("../utils/otp")
 
 function rejectInvalidAmount(res) {
     return res.status(400).json({ message: AMOUNT_ERROR_MESSAGE })
@@ -59,21 +59,9 @@ async function createTransaction(req, res) {
         })
     }
 
-    const user = await userModel.findById(req.user._id)
-    const code = generateOtp()
-
-    user.otpHash = hashOtp(code)
-    user.otpExpires = Date.now() + OTP_TTL_MS
-    await user.save()
-
+    let transaction
     try {
-        await emailService.sendOtpEmail(user.email, user.name, code, amount, destinationAccount.accountNumber)
-    } catch (error) {
-        console.error("Send transaction OTP email failed:", error)
-    }
-
-    try {
-        const transaction = await transactionModel.create({
+        transaction = await transactionModel.create({
             initiatedBy: req.user._id,
             fromAccount,
             toAccount,
@@ -84,17 +72,33 @@ async function createTransaction(req, res) {
             idempotencyKey,
             status: "PENDING_OTP"
         })
-
-        return res.status(202).json({
-            message: "OTP verification required",
-            status: "PENDING_OTP",
-            transaction
-        })
     } catch (error) {
         return res.status(400).json({
             message: error.message || "Transaction initiation failed"
         })
     }
+
+    // The OTP is bound to this transfer and starts with a fresh attempt counter
+    const user = await userModel.findById(req.user._id)
+    const code = generateOtp()
+
+    user.otpHash = hashOtp(code)
+    user.otpExpires = Date.now() + OTP_TTL_MS
+    user.otpTransaction = transaction._id
+    user.otpAttempts = 0
+    await user.save()
+
+    try {
+        await emailService.sendOtpEmail(user.email, user.name, code, parsedAmount, destinationAccount.accountNumber)
+    } catch (error) {
+        console.error("Send transaction OTP email failed:", error)
+    }
+
+    return res.status(202).json({
+        message: "OTP verification required",
+        status: "PENDING_OTP",
+        transaction
+    })
 }
 
 async function createDepositController(req, res) {
@@ -298,14 +302,40 @@ async function verifyOtpController(req, res) {
     }
 
 
-    const user = await userModel.findById(req.user._id).select("+otpHash +otpExpires")
-    if (!user || !otpMatches(String(otp), user.otpHash) || !user.otpExpires || user.otpExpires < new Date()) {
+    // Only the person who started a transfer may confirm it
+    const transaction = await transactionModel.findOne({
+        _id: transactionId,
+        initiatedBy: req.user._id
+    })
+    if (!transaction || transaction.status !== "PENDING_OTP") {
+        return res.status(400).json({ message: "Transaction not found or already verified" })
+    }
+
+    const user = await userModel.findById(req.user._id).select("+otpHash +otpExpires +otpTransaction +otpAttempts")
+    const otpIsLive = Boolean(
+        user &&
+        user.otpHash &&
+        user.otpExpires &&
+        user.otpExpires >= new Date() &&
+        String(user.otpTransaction) === String(transaction._id)
+    )
+    if (!otpIsLive) {
         return res.status(400).json({ message: "Invalid or expired OTP code" })
     }
 
-    const transaction = await transactionModel.findById(transactionId)
-    if (!transaction || transaction.status !== "PENDING_OTP") {
-        return res.status(400).json({ message: "Transaction not found or already verified" })
+    if (user.otpAttempts >= OTP_MAX_ATTEMPTS) {
+        return res.status(429).json({ message: "Too many incorrect OTP attempts. Start the transfer again." })
+    }
+
+    if (!otpMatches(String(otp), user.otpHash)) {
+        user.otpAttempts += 1
+        if (user.otpAttempts >= OTP_MAX_ATTEMPTS) {
+            user.otpHash = undefined
+            user.otpExpires = undefined
+            user.otpTransaction = undefined
+        }
+        await user.save()
+        return res.status(400).json({ message: "Invalid or expired OTP code" })
     }
 
     const fromAccount = await accountModel.findById(transaction.fromAccount)
@@ -329,6 +359,8 @@ async function verifyOtpController(req, res) {
     // Clear user OTP
     user.otpHash = undefined
     user.otpExpires = undefined
+    user.otpTransaction = undefined
+    user.otpAttempts = 0
     await user.save()
 
     const session = await mongoose.startSession()

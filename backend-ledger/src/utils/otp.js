@@ -1,6 +1,7 @@
 const crypto = require("crypto")
 
 const OTP_TTL_MS = 5 * 60 * 1000
+const OTP_MAX_ATTEMPTS = 5
 
 /** 6-digit one-time code from a cryptographically secure source. */
 function generateOtp() {
@@ -31,6 +32,7 @@ function otpMatches(code, expectedHash) {
 
 module.exports = {
     OTP_TTL_MS,
+    OTP_MAX_ATTEMPTS,
     generateOtp,
     hashOtp,
     otpMatches
