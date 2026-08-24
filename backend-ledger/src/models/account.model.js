@@ -37,12 +37,11 @@ const accountSchema = new mongoose.Schema({
 
 accountSchema.index({ user: 1, status: 1 })
 
-accountSchema.pre("validate", function (next) {
+// Mongoose 9 removed the next() callback from middleware; hooks are plain (async) functions now
+accountSchema.pre("validate", function () {
     if (!this.accountNumber) {
         this.accountNumber = String(Date.now()).slice(-6) + String(Math.floor(1000 + Math.random() * 9000))
     }
-
-    next()
 })
 
 accountSchema.methods.getBalance = async function () {
