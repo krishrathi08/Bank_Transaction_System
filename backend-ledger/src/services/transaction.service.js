@@ -105,13 +105,6 @@ async function executeTransaction({
         throw new Error("Destination account must be active")
     }
 
-    if (fromAccount) {
-        const balance = await fromAccount.getBalance()
-        if (balance < amount) {
-            throw new Error(`Insufficient balance. Current balance is ${balance}. Requested amount is ${amount}`)
-        }
-    }
-
     const flagReason = type === "TRANSFER"
         ? await deriveFraudFlag({
             userId: initiatedBy,
@@ -120,55 +113,79 @@ async function executeTransaction({
         })
         : ""
 
-    const session = await mongoose.startSession()
-    session.startTransaction()
-
     try {
-        const transaction = (await transactionModel.create([ {
-            initiatedBy,
-            fromAccount: fromAccountId,
-            toAccount: toAccountId,
-            amount,
-            note,
-            type,
-            source,
-            idempotencyKey,
-            status: "PENDING",
-            flagged: Boolean(flagReason),
-            flagReason
-        } ], { session }))[ 0 ]
+        // connection.transaction retries on transient errors such as write conflicts, so a
+        // losing concurrent debit runs again and sees the winner's ledger entries.
+        const transaction = await mongoose.connection.transaction(async (session) => {
+            if (fromAccountId) {
+                // Serialise debits on this account (see ledgerVersion on the account model)
+                await accountModel.updateOne(
+                    { _id: fromAccountId },
+                    { $inc: { ledgerVersion: 1 } },
+                    { session }
+                )
 
-        if (fromAccountId) {
-            await ledgerModel.create([ {
-                account: fromAccountId,
+                const balance = await fromAccount.getBalance(session)
+                if (balance < amount) {
+                    throw new Error(`Insufficient balance. Current balance is ${balance}. Requested amount is ${amount}`)
+                }
+            }
+
+            const created = (await transactionModel.create([ {
+                initiatedBy,
+                fromAccount: fromAccountId,
+                toAccount: toAccountId,
                 amount,
-                transaction: transaction._id,
-                type: "DEBIT"
-            } ], { session })
-        }
+                note,
+                type,
+                source,
+                idempotencyKey,
+                status: "PENDING",
+                flagged: Boolean(flagReason),
+                flagReason
+            } ], { session }))[ 0 ]
 
-        if (toAccountId) {
-            await ledgerModel.create([ {
-                account: toAccountId,
-                amount,
-                transaction: transaction._id,
-                type: "CREDIT"
-            } ], { session })
-        }
+            if (fromAccountId) {
+                await ledgerModel.create([ {
+                    account: fromAccountId,
+                    amount,
+                    transaction: created._id,
+                    type: "DEBIT"
+                } ], { session })
+            }
 
-        transaction.status = "COMPLETED"
-        await transaction.save({ session })
+            if (toAccountId) {
+                await ledgerModel.create([ {
+                    account: toAccountId,
+                    amount,
+                    transaction: created._id,
+                    type: "CREDIT"
+                } ], { session })
+            }
 
-        await session.commitTransaction()
-        await session.endSession()
+            created.status = "COMPLETED"
+            await created.save({ session })
+
+            return created
+        })
 
         return {
             transaction,
             duplicate: false
         }
     } catch (error) {
-        await session.abortTransaction()
-        await session.endSession()
+        // Two requests with the same idempotency key raced past the earlier lookup; the unique
+        // index let only one win, so return the winner's result.
+        if (error.code === 11000) {
+            const winner = await transactionModel.findOne({ idempotencyKey })
+            if (winner) {
+                return {
+                    transaction: winner,
+                    duplicate: true
+                }
+            }
+        }
+
         throw error
     }
 }
