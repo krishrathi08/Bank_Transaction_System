@@ -1,10 +1,8 @@
-const mongoose = require("mongoose")
 const transactionModel = require("../models/transaction.model")
 const accountModel = require("../models/account.model")
-const ledgerModel = require("../models/ledger.model")
 const userModel = require("../models/user.model")
 const emailService = require("../services/email.service")
-const { executeTransaction } = require("../services/transaction.service")
+const { executeTransaction, confirmPendingTransfer, LedgerError } = require("../services/transaction.service")
 const { parseAmount, AMOUNT_ERROR_MESSAGE } = require("../utils/validators")
 const { OTP_TTL_MS, OTP_MAX_ATTEMPTS, generateOtp, hashOtp, otpMatches } = require("../utils/otp")
 
@@ -338,72 +336,47 @@ async function verifyOtpController(req, res) {
         return res.status(400).json({ message: "Invalid or expired OTP code" })
     }
 
-    const fromAccount = await accountModel.findById(transaction.fromAccount)
-    const toAccount = await accountModel.findById(transaction.toAccount)
-
-    if (!fromAccount || !toAccount) {
-        return res.status(400).json({ message: "Source or destination account not found" })
-    }
-
-    if (fromAccount.status !== "ACTIVE" || toAccount.status !== "ACTIVE") {
-        return res.status(400).json({ message: "Accounts must be active to complete transfer" })
-    }
-
-    const balance = await fromAccount.getBalance()
-    if (balance < transaction.amount) {
-        transaction.status = "FAILED"
-        await transaction.save()
-        return res.status(400).json({ message: "Insufficient balance to complete transaction" })
-    }
-
-    // Clear user OTP
+    // Consume the OTP before moving money so it cannot be replayed
     user.otpHash = undefined
     user.otpExpires = undefined
     user.otpTransaction = undefined
     user.otpAttempts = 0
     await user.save()
 
-    const session = await mongoose.startSession()
-    session.startTransaction()
-
+    let completed
     try {
-        transaction.status = "COMPLETED"
-        await transaction.save({ session })
-
-        await ledgerModel.create([ {
-            account: fromAccount._id,
-            amount: transaction.amount,
-            transaction: transaction._id,
-            type: "DEBIT"
-        } ], { session })
-
-        await ledgerModel.create([ {
-            account: toAccount._id,
-            amount: transaction.amount,
-            transaction: transaction._id,
-            type: "CREDIT"
-        } ], { session })
-
-        await session.commitTransaction()
-        await session.endSession()
-
-        try {
-            await emailService.sendTransactionEmail(req.user.email, req.user.name, transaction.amount, toAccount.accountNumber)
-        } catch (error) {
-            console.error("OTP success email failed:", error)
-        }
-
-        return res.status(200).json({
-            message: "Transaction completed successfully",
-            transaction
+        completed = await confirmPendingTransfer({
+            transactionId: transaction._id,
+            initiatedBy: req.user._id
         })
     } catch (error) {
-        await session.abortTransaction()
-        await session.endSession()
+        if (error instanceof LedgerError) {
+            if (error.code === "INSUFFICIENT_FUNDS") {
+                await transactionModel.updateOne(
+                    { _id: transaction._id, status: "PENDING_OTP" },
+                    { status: "FAILED" }
+                )
+            }
+
+            return res.status(400).json({ message: error.message })
+        }
+
         return res.status(500).json({
             message: error.message || "Failed to finalize transaction"
         })
     }
+
+    try {
+        const toAccount = await accountModel.findById(completed.toAccount)
+        await emailService.sendTransactionEmail(req.user.email, req.user.name, completed.amount, toAccount.accountNumber)
+    } catch (error) {
+        console.error("OTP success email failed:", error)
+    }
+
+    return res.status(200).json({
+        message: "Transaction completed successfully",
+        transaction: completed
+    })
 }
 
 module.exports = {
