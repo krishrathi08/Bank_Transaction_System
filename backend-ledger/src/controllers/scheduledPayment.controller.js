@@ -86,35 +86,49 @@ async function processDueScheduledPaymentsController(req, res) {
     })
 
     const processed = []
+    const failed = []
 
     for (const schedule of dueSchedules) {
-        const idempotencyKey = `${schedule._id}-${Date.now()}`
-        const result = await executeTransaction({
-            initiatedBy: req.user._id,
-            fromAccountId: schedule.fromAccount,
-            toAccountId: schedule.toAccount,
-            amount: Number(schedule.amount),
-            note: schedule.note,
-            idempotencyKey,
-            type: "TRANSFER",
-            source: schedule.frequency === "ONCE" ? "SCHEDULED" : "RECURRING"
-        })
+        // Same schedule + same due date always yields the same key, so retrying this request
+        // (or a crash between the transfer and schedule.save()) never pays twice.
+        const idempotencyKey = `schedule-${schedule._id}-${schedule.nextRunAt.toISOString()}`
 
-        schedule.lastRunAt = new Date()
-        const nextRunAt = computeNextRunAt(schedule.nextRunAt, schedule.frequency)
-        schedule.nextRunAt = nextRunAt || schedule.nextRunAt
+        try {
+            const result = await executeTransaction({
+                initiatedBy: req.user._id,
+                fromAccountId: schedule.fromAccount,
+                toAccountId: schedule.toAccount,
+                amount: Number(schedule.amount),
+                note: schedule.note,
+                idempotencyKey,
+                type: "TRANSFER",
+                source: schedule.frequency === "ONCE" ? "SCHEDULED" : "RECURRING"
+            })
 
-        if (!nextRunAt) {
-            schedule.status = "COMPLETED"
+            schedule.lastRunAt = new Date()
+
+            const nextRunAt = computeNextRunAt(schedule.nextRunAt, schedule.frequency)
+            schedule.nextRunAt = nextRunAt || schedule.nextRunAt
+
+            if (!nextRunAt) {
+                schedule.status = "COMPLETED"
+            }
+
+            await schedule.save()
+            processed.push(result.transaction)
+        } catch (error) {
+            // One failing schedule (e.g. insufficient funds) must not block the others
+            failed.push({
+                scheduleId: schedule._id,
+                message: error.message || "Scheduled payment failed"
+            })
         }
-
-        await schedule.save()
-        processed.push(result.transaction)
     }
 
     return res.status(200).json({
         processedCount: processed.length,
-        transactions: processed
+        transactions: processed,
+        failed
     })
 }
 
