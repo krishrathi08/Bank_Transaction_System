@@ -8,6 +8,6 @@ delete process.env.EMAIL_PASS
 // Keep test output readable: the "email disabled" notice is expected without credentials
 const originalWarn = console.warn
 console.warn = (...args) => {
-    if (typeof args[0] === "string" && args[0].startsWith("Email service is disabled")) return
+    if (typeof args[0] === "string" && /^(Email service is disabled|Skipping email)/.test(args[0])) return
     originalWarn(...args)
 }

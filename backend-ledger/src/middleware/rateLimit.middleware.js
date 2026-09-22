@@ -40,4 +40,7 @@ function rateLimiter({ windowMs = 60 * 1000, max = 30, message = "Too many reque
     }
 }
 
+// Lets tests start each case with empty buckets (all requests share one IP in supertest)
+rateLimiter.reset = () => ipRequests.clear()
+
 module.exports = rateLimiter
