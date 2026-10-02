@@ -201,7 +201,9 @@ async function userLogoutController(req, res) {
         token: token
     })
 
-    const { maxAge, ...clearOptions } = authCookieOptions
+    // clearCookie needs the same attributes the cookie was set with, minus maxAge
+    const clearOptions = { ...authCookieOptions }
+    delete clearOptions.maxAge
     res.clearCookie("token", clearOptions)
 
     res.status(200).json({

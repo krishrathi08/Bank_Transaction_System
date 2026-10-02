@@ -4,7 +4,6 @@ function notFoundMiddleware(req, res) {
     })
 }
 
-// eslint-disable-next-line no-unused-vars
 function errorMiddleware(err, req, res, next) {
     if (res.headersSent) {
         return next(err)
