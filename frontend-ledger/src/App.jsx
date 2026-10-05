@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { apiRequest, getFriendlyErrorMessage } from "./api/client";
+import { clearStoredSession, getStoredSession, storeSession } from "./api/session";
 
 const defaultAuthForm = {
   name: "",
@@ -39,21 +41,6 @@ const navItems = [
   { id: "reports", label: "Reports", accent: "Exports", code: "07" }
 ];
 
-function getStoredSession() {
-  const token = localStorage.getItem("ledger_token");
-  const rawUser = localStorage.getItem("ledger_user");
-
-  if (!token || !rawUser) {
-    return { token: "", user: null };
-  }
-
-  try {
-    return { token, user: JSON.parse(rawUser) };
-  } catch {
-    return { token: "", user: null };
-  }
-}
-
 function formatCurrency(amount) {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
@@ -71,40 +58,6 @@ function formatDate(value) {
     dateStyle: "medium",
     timeStyle: "short"
   }).format(new Date(value));
-}
-
-function getFriendlyErrorMessage(error) {
-  if (error instanceof TypeError) {
-    return "The backend service is not reachable. Start the backend on http://localhost:3000 and try again.";
-  }
-
-  return error.message || "Request failed";
-}
-
-async function apiRequest(path, options = {}, token = "") {
-  const headers = {
-    "Content-Type": "application/json",
-    ...(options.headers || {})
-  };
-
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-
-  const response = await fetch(path, {
-    ...options,
-    headers
-  });
-
-  const data = await response.json().catch(() => ({}));
-
-  if (!response.ok) {
-    const error = new Error(data.message || "Request failed");
-    error.status = response.status;
-    throw error;
-  }
-
-  return data;
 }
 
 function HudClock() {
@@ -301,11 +254,9 @@ export default function App() {
     setSession(nextSession);
 
     if (nextSession.token && nextSession.user) {
-      localStorage.setItem("ledger_token", nextSession.token);
-      localStorage.setItem("ledger_user", JSON.stringify(nextSession.user));
+      storeSession(nextSession);
     } else {
-      localStorage.removeItem("ledger_token");
-      localStorage.removeItem("ledger_user");
+      clearStoredSession();
     }
   }
 
