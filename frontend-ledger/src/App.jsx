@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiRequest, getFriendlyErrorMessage } from "./api/client";
+import { formatCurrency, formatDate } from "./utils/format";
 import { clearStoredSession, getStoredSession, storeSession } from "./api/session";
 
 const defaultAuthForm = {
@@ -40,25 +41,6 @@ const navItems = [
   { id: "statements", label: "Statements", accent: "Passbook", code: "06" },
   { id: "reports", label: "Reports", accent: "Exports", code: "07" }
 ];
-
-function formatCurrency(amount) {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 2
-  }).format(Number(amount || 0));
-}
-
-function formatDate(value) {
-  if (!value) {
-    return "Not scheduled";
-  }
-
-  return new Intl.DateTimeFormat("en-IN", {
-    dateStyle: "medium",
-    timeStyle: "short"
-  }).format(new Date(value));
-}
 
 function HudClock() {
   const [time, setTime] = useState("");
