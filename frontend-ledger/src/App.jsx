@@ -1,65 +1,9 @@
 import { useEffect, useState } from "react";
 import { apiRequest, getFriendlyErrorMessage } from "./api/client";
+import HudClock from "./components/HudClock";
+import { defaultAuthForm, defaultBeneficiaryForm, defaultPaymentForm, defaultScheduleForm, navItems } from "./constants";
 import { formatCurrency, formatDate } from "./utils/format";
 import { clearStoredSession, getStoredSession, storeSession } from "./api/session";
-
-const defaultAuthForm = {
-  name: "",
-  email: "",
-  password: ""
-};
-
-const defaultPaymentForm = {
-  type: "TRANSFER",
-  fromAccount: "",
-  toAccount: "",
-  amount: "",
-  note: ""
-};
-
-const defaultBeneficiaryForm = {
-  accountId: "",
-  nickname: "",
-  bankName: "Ledger Bank"
-};
-
-const defaultScheduleForm = {
-  fromAccount: "",
-  toAccount: "",
-  amount: "",
-  note: "",
-  frequency: "ONCE",
-  nextRunAt: ""
-};
-
-const navItems = [
-  { id: "overview", label: "Overview", accent: "Command center", code: "01" },
-  { id: "accounts", label: "Accounts", accent: "Portfolio", code: "02" },
-  { id: "payments", label: "Payments", accent: "Movement", code: "03" },
-  { id: "beneficiaries", label: "Beneficiaries", accent: "Trusted payees", code: "04" },
-  { id: "schedules", label: "Schedules", accent: "Automation", code: "05" },
-  { id: "statements", label: "Statements", accent: "Passbook", code: "06" },
-  { id: "reports", label: "Reports", accent: "Exports", code: "07" }
-];
-
-function HudClock() {
-  const [time, setTime] = useState("");
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      const now = new Date();
-      setTime(now.toTimeString().split(" ")[0]);
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  return (
-    <div className="hud-clock-container">
-      <span className="hud-clock-label">SYS TIME</span>
-      <span className="hud-clock-time">{time || "00:00:00"}</span>
-    </div>
-  );
-}
 
 export default function App() {
   const [mode, setMode] = useState("login");
