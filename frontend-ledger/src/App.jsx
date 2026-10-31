@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { apiRequest, getFriendlyErrorMessage } from "./api/client";
 import HudClock from "./components/HudClock";
+import OtpModal from "./components/OtpModal";
 import { defaultAuthForm, defaultBeneficiaryForm, defaultPaymentForm, defaultScheduleForm, navItems } from "./constants";
 import { formatCurrency, formatDate } from "./utils/format";
 import AuthScreen from "./screens/AuthScreen";
 import OverviewScreen from "./screens/OverviewScreen";
 import AccountsScreen from "./screens/AccountsScreen";
+import PaymentsScreen from "./screens/PaymentsScreen";
 import { clearStoredSession, getStoredSession, storeSession } from "./api/session";
 
 export default function App() {
@@ -746,256 +748,6 @@ export default function App() {
 
 
 
-  function renderPaymentsScreen() {
-    return (
-      <section className="screen-grid">
-        <div className="payment-mode-bar">
-          {["TRANSFER", "DEPOSIT", "WITHDRAWAL"].map((type) => (
-            <button
-              className={paymentForm.type === type ? "active" : ""}
-              key={type}
-              onClick={() =>
-                setPaymentForm((current) => ({
-                  ...current,
-                  type
-                }))
-              }
-              type="button"
-            >
-              {type}
-            </button>
-          ))}
-        </div>
-
-        <div className="split-grid">
-          <article className="panel-card">
-            <div className="section-heading">
-              <div>
-                <span className="eyebrow">Payments</span>
-                <h2>Initiate secure movement</h2>
-              </div>
-            </div>
-
-            <form className="stack-form" onSubmit={handlePaymentSubmit}>
-              <label>
-                Source account
-                <select
-                  value={paymentForm.fromAccount}
-                  onChange={(event) =>
-                    setPaymentForm((current) => ({
-                      ...current,
-                      fromAccount: event.target.value
-                    }))
-                  }
-                  required={paymentForm.type !== "DEPOSIT"}
-                >
-                  <option value="">Select account</option>
-                  {accounts.map((account) => (
-                    <option key={account._id} value={account._id}>
-                      {account.nickname} | {account.accountNumber}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              {paymentForm.type !== "WITHDRAWAL" ? (
-                <label>
-                  Destination account
-                  <input
-                    type="text"
-                    value={paymentForm.toAccount}
-                    onChange={(event) =>
-                      setPaymentForm((current) => ({
-                        ...current,
-                        toAccount: event.target.value
-                      }))
-                    }
-                    placeholder="Paste destination account ID"
-                    required
-                  />
-                </label>
-              ) : null}
-
-              <label>
-                Amount
-                <input
-                  min="1"
-                  step="0.01"
-                  type="number"
-                  value={paymentForm.amount}
-                  onChange={(event) =>
-                    setPaymentForm((current) => ({
-                      ...current,
-                      amount: event.target.value
-                    }))
-                  }
-                  placeholder="2500"
-                  required
-                />
-              </label>
-
-              <label>
-                Payment note
-                <input
-                  type="text"
-                  value={paymentForm.note}
-                  onChange={(event) =>
-                    setPaymentForm((current) => ({
-                      ...current,
-                      note: event.target.value
-                    }))
-                  }
-                  placeholder="Rent, wallet load, withdrawal slip"
-                />
-              </label>
-
-              <button className="primary-button" disabled={actionLoading} type="submit">
-                {actionLoading ? "Processing..." : `Submit ${paymentForm.type.toLowerCase()}`}
-              </button>
-            </form>
-          </article>
-
-          <article className="panel-card">
-            <div className="section-heading">
-              <div>
-                <span className="eyebrow">History</span>
-                <h2>Recent payment trail</h2>
-              </div>
-              <button
-                className="ghost-button small"
-                onClick={() => setFiltersVisible(!filtersVisible)}
-                type="button"
-              >
-                {filtersVisible ? "Hide Filters" : "Show Filters"}
-              </button>
-            </div>
-
-            {filtersVisible && (
-              <div className="filters-panel" style={{
-                marginBottom: "20px",
-                padding: "20px",
-                background: "rgba(18, 14, 29, 0.5)",
-                border: "1px solid rgba(139, 92, 246, 0.15)",
-                borderRadius: "14px",
-                boxShadow: "inset 0 0 20px rgba(139, 92, 246, 0.05)"
-              }}>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
-                  <label style={{ display: "grid", gap: "8px", color: "var(--text-2)", fontWeight: "600", fontSize: "0.85rem" }}>
-                    Start Date
-                    <input
-                      type="date"
-                      value={filterStartDate}
-                      onChange={(e) => setFilterStartDate(e.target.value)}
-                      style={{
-                        padding: "10px 12px",
-                        borderRadius: "8px",
-                        border: "1px solid rgba(139, 92, 246, 0.12)",
-                        background: "rgba(18, 14, 29, 0.6)",
-                        color: "#fff",
-                        outline: "none"
-                      }}
-                    />
-                  </label>
-                  <label style={{ display: "grid", gap: "8px", color: "var(--text-2)", fontWeight: "600", fontSize: "0.85rem" }}>
-                    End Date
-                    <input
-                      type="date"
-                      value={filterEndDate}
-                      onChange={(e) => setFilterEndDate(e.target.value)}
-                      style={{
-                        padding: "10px 12px",
-                        borderRadius: "8px",
-                        border: "1px solid rgba(139, 92, 246, 0.12)",
-                        background: "rgba(18, 14, 29, 0.6)",
-                        color: "#fff",
-                        outline: "none"
-                      }}
-                    />
-                  </label>
-                  <label style={{ display: "grid", gap: "8px", color: "var(--text-2)", fontWeight: "600", fontSize: "0.85rem" }}>
-                    Min Amount (₹)
-                    <input
-                      type="number"
-                      placeholder="Min"
-                      value={filterMinAmount}
-                      onChange={(e) => setFilterMinAmount(e.target.value)}
-                      style={{
-                        padding: "10px 12px",
-                        borderRadius: "8px",
-                        border: "1px solid rgba(139, 92, 246, 0.12)",
-                        background: "rgba(18, 14, 29, 0.6)",
-                        color: "#fff",
-                        outline: "none"
-                      }}
-                    />
-                  </label>
-                  <label style={{ display: "grid", gap: "8px", color: "var(--text-2)", fontWeight: "600", fontSize: "0.85rem" }}>
-                    Max Amount (₹)
-                    <input
-                      type="number"
-                      placeholder="Max"
-                      value={filterMaxAmount}
-                      onChange={(e) => setFilterMaxAmount(e.target.value)}
-                      style={{
-                        padding: "10px 12px",
-                        borderRadius: "8px",
-                        border: "1px solid rgba(139, 92, 246, 0.12)",
-                        background: "rgba(18, 14, 29, 0.6)",
-                        color: "#fff",
-                        outline: "none"
-                      }}
-                    />
-                  </label>
-                </div>
-                <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
-                  <button
-                    className="primary-button small"
-                    onClick={() => loadTransactions()}
-                    type="button"
-                    style={{ padding: "8px 16px", fontSize: "0.85rem" }}
-                  >
-                    Apply Filters
-                  </button>
-                  <button
-                    className="ghost-button small"
-                    onClick={() => {
-                      setFilterStartDate("");
-                      setFilterEndDate("");
-                      setFilterMinAmount("");
-                      setFilterMaxAmount("");
-                      loadTransactions({ startDate: "", endDate: "", minAmount: "", maxAmount: "" });
-                    }}
-                    type="button"
-                    style={{ padding: "8px 16px", fontSize: "0.85rem" }}
-                  >
-                    Reset
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <div className="table-list">
-              {transactions.slice(0, 50).map((transaction) => (
-                <div className="table-row" key={transaction._id}>
-                  <div>
-                    <strong>{transaction.type}</strong>
-                    <p>{transaction.note || formatDate(transaction.createdAt)}</p>
-                  </div>
-                  <div className="row-meta">
-                    <span className={`status-chip ${transaction.status.toLowerCase()}`}>
-                      {transaction.status}
-                    </span>
-                    {transaction.flagged ? <span className="status-chip flagged">Review</span> : null}
-                    <strong>{formatCurrency(transaction.amount)}</strong>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </article>
-        </div>
-      </section>
-    );
-  }
 
   function renderBeneficiariesScreen() {
     return (
@@ -1529,7 +1281,27 @@ export default function App() {
           />
         );
       case "payments":
-        return renderPaymentsScreen();
+        return (
+          <PaymentsScreen
+            accounts={accounts}
+            actionLoading={actionLoading}
+            filterEndDate={filterEndDate}
+            filterMaxAmount={filterMaxAmount}
+            filterMinAmount={filterMinAmount}
+            filterStartDate={filterStartDate}
+            filtersVisible={filtersVisible}
+            handlePaymentSubmit={handlePaymentSubmit}
+            loadTransactions={loadTransactions}
+            paymentForm={paymentForm}
+            setFilterEndDate={setFilterEndDate}
+            setFilterMaxAmount={setFilterMaxAmount}
+            setFilterMinAmount={setFilterMinAmount}
+            setFilterStartDate={setFilterStartDate}
+            setFiltersVisible={setFiltersVisible}
+            setPaymentForm={setPaymentForm}
+            transactions={transactions}
+          />
+        );
       case "beneficiaries":
         return renderBeneficiariesScreen();
       case "schedules":
@@ -1725,51 +1497,19 @@ export default function App() {
       </main>
 
       {otpOpen && (
-        <div className="modal-overlay">
-          <div className="modal-card">
-            <span className="eyebrow">Security Verification</span>
-            <h2>Enter Transfer OTP</h2>
-            <p>A 6-digit confirmation code was sent to your registered email to approve this transfer.</p>
-
-            <form onSubmit={handleVerifyTransferOtp}>
-              <input
-                type="text"
-                maxLength="6"
-                value={otpCode}
-                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
-                placeholder="000000"
-                className="otp-input-field"
-                required
-                autoFocus
-              />
-              {otpError ? <p className="error-text" style={{ color: "var(--rose)", marginTop: "12px", fontSize: "0.9rem" }}>{otpError}</p> : null}
-
-              <div style={{ display: "flex", gap: "12px", marginTop: "24px" }}>
-                <button
-                  className="primary-button"
-                  type="submit"
-                  disabled={otpLoading}
-                  style={{ flex: 1 }}
-                >
-                  {otpLoading ? "Verifying..." : "Verify Code"}
-                </button>
-                <button
-                  className="ghost-button"
-                  type="button"
-                  onClick={() => {
-                    setOtpOpen(false);
-                    setOtpCode("");
-                    setOtpTransactionId("");
-                    setOtpError("");
-                  }}
-                  style={{ padding: "10px 16px" }}
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <OtpModal
+          code={otpCode}
+          error={otpError}
+          loading={otpLoading}
+          onChange={setOtpCode}
+          onSubmit={handleVerifyTransferOtp}
+          onCancel={() => {
+            setOtpOpen(false);
+            setOtpCode("");
+            setOtpTransactionId("");
+            setOtpError("");
+          }}
+        />
       )}
     </div>
   );
