@@ -8,6 +8,9 @@ import AuthScreen from "./screens/AuthScreen";
 import OverviewScreen from "./screens/OverviewScreen";
 import AccountsScreen from "./screens/AccountsScreen";
 import PaymentsScreen from "./screens/PaymentsScreen";
+import BeneficiariesScreen from "./screens/BeneficiariesScreen";
+import SchedulesScreen from "./screens/SchedulesScreen";
+import StatementsScreen from "./screens/StatementsScreen";
 import { clearStoredSession, getStoredSession, storeSession } from "./api/session";
 
 export default function App() {
@@ -749,341 +752,8 @@ export default function App() {
 
 
 
-  function renderBeneficiariesScreen() {
-    return (
-      <section className="screen-grid">
-        <div className="split-grid">
-          <article className="panel-card">
-            <div className="section-heading">
-              <div>
-                <span className="eyebrow">Beneficiaries</span>
-                <h2>Save trusted payees</h2>
-              </div>
-            </div>
 
-            <form className="stack-form" onSubmit={handleAddBeneficiary}>
-              <label>
-                Destination account ID
-                <input
-                  type="text"
-                  value={beneficiaryForm.accountId}
-                  onChange={(event) =>
-                    setBeneficiaryForm((current) => ({
-                      ...current,
-                      accountId: event.target.value
-                    }))
-                  }
-                  placeholder="Paste beneficiary account ID"
-                  required
-                />
-              </label>
 
-              <label>
-                Display name
-                <input
-                  type="text"
-                  value={beneficiaryForm.nickname}
-                  onChange={(event) =>
-                    setBeneficiaryForm((current) => ({
-                      ...current,
-                      nickname: event.target.value
-                    }))
-                  }
-                  placeholder="Krish savings"
-                  required
-                />
-              </label>
-
-              <label>
-                Bank
-                <input
-                  type="text"
-                  value={beneficiaryForm.bankName}
-                  onChange={(event) =>
-                    setBeneficiaryForm((current) => ({
-                      ...current,
-                      bankName: event.target.value
-                    }))
-                  }
-                />
-              </label>
-
-              <button className="primary-button" disabled={actionLoading} type="submit">
-                Save beneficiary
-              </button>
-            </form>
-          </article>
-
-          <article className="panel-card">
-            <div className="section-heading">
-              <div>
-                <span className="eyebrow">Saved List</span>
-                <h2>Trusted recipients</h2>
-              </div>
-            </div>
-
-            <div className="table-list">
-              {beneficiaries.length === 0 ? (
-                <div className="empty-state compact">
-                  <p>No beneficiaries saved yet.</p>
-                  <span>Save payees to reduce manual transfer entry.</span>
-                </div>
-              ) : (
-                beneficiaries.map((beneficiary) => (
-                  <div className="table-row" key={beneficiary._id}>
-                    <div>
-                      <strong>{beneficiary.nickname}</strong>
-                      <p>{beneficiary.account?.accountNumber || beneficiary.account?._id}</p>
-                    </div>
-                    <div className="row-meta">
-                      <button
-                        className="ghost-button small"
-                        onClick={() => applyBeneficiaryToPayment(beneficiary)}
-                        type="button"
-                      >
-                        Pay
-                      </button>
-                      <button
-                        className="ghost-button small"
-                        onClick={() => handleDeleteBeneficiary(beneficiary._id)}
-                        type="button"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </article>
-        </div>
-      </section>
-    );
-  }
-
-  function renderSchedulesScreen() {
-    return (
-      <section className="screen-grid">
-        <div className="split-grid">
-          <article className="panel-card">
-            <div className="section-heading">
-              <div>
-                <span className="eyebrow">Schedules</span>
-                <h2>Future and recurring transfers</h2>
-              </div>
-            </div>
-
-            <form className="stack-form" onSubmit={handleScheduleSubmit}>
-              <label>
-                Source account
-                <select
-                  value={scheduleForm.fromAccount}
-                  onChange={(event) =>
-                    setScheduleForm((current) => ({
-                      ...current,
-                      fromAccount: event.target.value
-                    }))
-                  }
-                  required
-                >
-                  <option value="">Select account</option>
-                  {accounts.map((account) => (
-                    <option key={account._id} value={account._id}>
-                      {account.nickname} | {account.accountNumber}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label>
-                Destination account ID
-                <input
-                  type="text"
-                  value={scheduleForm.toAccount}
-                  onChange={(event) =>
-                    setScheduleForm((current) => ({
-                      ...current,
-                      toAccount: event.target.value
-                    }))
-                  }
-                  required
-                />
-              </label>
-
-              <label>
-                Amount
-                <input
-                  min="1"
-                  step="0.01"
-                  type="number"
-                  value={scheduleForm.amount}
-                  onChange={(event) =>
-                    setScheduleForm((current) => ({
-                      ...current,
-                      amount: event.target.value
-                    }))
-                  }
-                  required
-                />
-              </label>
-
-              <label>
-                Frequency
-                <select
-                  value={scheduleForm.frequency}
-                  onChange={(event) =>
-                    setScheduleForm((current) => ({
-                      ...current,
-                      frequency: event.target.value
-                    }))
-                  }
-                >
-                  <option value="ONCE">One-time</option>
-                  <option value="WEEKLY">Weekly</option>
-                  <option value="MONTHLY">Monthly</option>
-                </select>
-              </label>
-
-              <label>
-                Next run date
-                <input
-                  type="datetime-local"
-                  value={scheduleForm.nextRunAt}
-                  onChange={(event) =>
-                    setScheduleForm((current) => ({
-                      ...current,
-                      nextRunAt: event.target.value
-                    }))
-                  }
-                  required
-                />
-              </label>
-
-              <label>
-                Note
-                <input
-                  type="text"
-                  value={scheduleForm.note}
-                  onChange={(event) =>
-                    setScheduleForm((current) => ({
-                      ...current,
-                      note: event.target.value
-                    }))
-                  }
-                />
-              </label>
-
-              <button className="primary-button" disabled={actionLoading} type="submit">
-                Create schedule
-              </button>
-            </form>
-          </article>
-
-          <article className="panel-card">
-            <div className="section-heading">
-              <div>
-                <span className="eyebrow">Runbook</span>
-                <h2>Upcoming payment jobs</h2>
-              </div>
-              <button className="ghost-button" onClick={handleProcessSchedules} type="button">
-                Process due now
-              </button>
-            </div>
-
-            <div className="table-list">
-              {schedules.length === 0 ? (
-                <div className="empty-state compact">
-                  <p>No payment schedules yet.</p>
-                  <span>Add future transfers or recurring payment rails here.</span>
-                </div>
-              ) : (
-                schedules.map((schedule) => (
-                  <div className="table-row" key={schedule._id}>
-                    <div>
-                      <strong>{schedule.frequency}</strong>
-                      <p>{formatDate(schedule.nextRunAt)}</p>
-                    </div>
-                    <div className="row-meta">
-                      <span className={`status-chip ${schedule.status.toLowerCase()}`}>{schedule.status}</span>
-                      <button
-                        className="ghost-button small"
-                        onClick={() =>
-                          handleUpdateScheduleStatus(
-                            schedule._id,
-                            schedule.status === "PAUSED" ? "ACTIVE" : "PAUSED"
-                          )
-                        }
-                        type="button"
-                      >
-                        {schedule.status === "PAUSED" ? "Resume" : "Pause"}
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </article>
-        </div>
-      </section>
-    );
-  }
-
-  function renderStatementsScreen() {
-    return (
-      <section className="screen-grid">
-        <article className="panel-card">
-          <div className="section-heading" style={{ flexWrap: "wrap", gap: "12px" }}>
-            <div>
-              <span className="eyebrow">Statements</span>
-              <h2>Passbook and running balance</h2>
-            </div>
-
-            <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
-              <select
-                className="screen-select"
-                value={statementAccountId}
-                onChange={(event) => setStatementAccountId(event.target.value)}
-                style={{ width: "auto" }}
-              >
-                <option value="">Select account</option>
-                {accounts.map((account) => (
-                  <option key={account._id} value={account._id}>
-                    {account.nickname} | {account.accountNumber}
-                  </option>
-                ))}
-              </select>
-              {statementAccountId && (
-                <button
-                  className="primary-button small"
-                  onClick={handleExportPdfStatement}
-                  disabled={actionLoading}
-                  type="button"
-                  style={{ padding: "10px 16px", fontSize: "0.9rem" }}
-                >
-                  {actionLoading ? "Exporting..." : "Download PDF"}
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="statement-list">
-            {statement.map((entry) => (
-              <div className="statement-row" key={entry._id}>
-                <div>
-                  <strong>{entry.type}</strong>
-                  <p>{entry.transaction?.note || formatDate(entry.transaction?.createdAt)}</p>
-                </div>
-                <div className="row-meta statement-meta">
-                  <strong>{formatCurrency(entry.amount)}</strong>
-                  <span>Running: {formatCurrency(entry.runningBalance)}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </article>
-      </section>
-    );
-  }
 
   function renderReportsScreen() {
     const totalTypes = [
@@ -1303,11 +973,41 @@ export default function App() {
           />
         );
       case "beneficiaries":
-        return renderBeneficiariesScreen();
+        return (
+          <BeneficiariesScreen
+            actionLoading={actionLoading}
+            applyBeneficiaryToPayment={applyBeneficiaryToPayment}
+            beneficiaries={beneficiaries}
+            beneficiaryForm={beneficiaryForm}
+            handleAddBeneficiary={handleAddBeneficiary}
+            handleDeleteBeneficiary={handleDeleteBeneficiary}
+            setBeneficiaryForm={setBeneficiaryForm}
+          />
+        );
       case "schedules":
-        return renderSchedulesScreen();
+        return (
+          <SchedulesScreen
+            accounts={accounts}
+            actionLoading={actionLoading}
+            handleProcessSchedules={handleProcessSchedules}
+            handleScheduleSubmit={handleScheduleSubmit}
+            handleUpdateScheduleStatus={handleUpdateScheduleStatus}
+            scheduleForm={scheduleForm}
+            schedules={schedules}
+            setScheduleForm={setScheduleForm}
+          />
+        );
       case "statements":
-        return renderStatementsScreen();
+        return (
+          <StatementsScreen
+            accounts={accounts}
+            actionLoading={actionLoading}
+            handleExportPdfStatement={handleExportPdfStatement}
+            setStatementAccountId={setStatementAccountId}
+            statement={statement}
+            statementAccountId={statementAccountId}
+          />
+        );
       case "reports":
         return renderReportsScreen();
       case "admin":
