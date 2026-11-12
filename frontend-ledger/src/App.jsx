@@ -15,8 +15,13 @@ import ReportsScreen from "./screens/ReportsScreen";
 import AdminScreen from "./screens/AdminScreen";
 import { clearStoredSession, getStoredSession, storeSession } from "./api/session";
 
+function getResetTokenFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  return params.get("resetToken") || params.get("token") || "";
+}
+
 export default function App() {
-  const [mode, setMode] = useState("login");
+  const [mode, setMode] = useState(() => (getResetTokenFromUrl() ? "reset-password" : "login"));
   const [currentScreen, setCurrentScreen] = useState("overview");
   const [authForm, setAuthForm] = useState(defaultAuthForm);
   const [paymentForm, setPaymentForm] = useState(defaultPaymentForm);
@@ -31,7 +36,6 @@ export default function App() {
   const [session, setSession] = useState(getStoredSession);
   const [googleClientId, setGoogleClientId] = useState("");
   const [googleReady, setGoogleReady] = useState(false);
-  const [screenTransitionKey, setScreenTransitionKey] = useState(0);
   const [accounts, setAccounts] = useState([]);
   const [balances, setBalances] = useState({});
   const [transactions, setTransactions] = useState([]);
@@ -47,7 +51,7 @@ export default function App() {
   const [fraudAlerts, setFraudAlerts] = useState([]);
   const [adminOverview, setAdminOverview] = useState(null);
 
-  const [resetToken, setResetToken] = useState("");
+  const [resetToken, setResetToken] = useState(getResetTokenFromUrl);
   const [forgotEmail, setForgotEmail] = useState("");
   const [resetPassword, setResetPassword] = useState("");
   const [otpOpen, setOtpOpen] = useState(false);
@@ -76,26 +80,15 @@ export default function App() {
   const activeScreen = enrichedNavItems.find((item) => item.id === currentScreen) || enrichedNavItems[0];
 
   useEffect(() => {
-    setScreenTransitionKey((current) => current + 1);
-  }, [currentScreen]);
-
-  useEffect(() => {
     void loadGoogleConfig();
-  }, []);
-
-  useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const token = urlParams.get("resetToken") || urlParams.get("token");
-    if (token) {
-      setResetToken(token);
-      setMode("reset-password");
-    }
   }, []);
 
   useEffect(() => {
     if (isLoggedIn) {
       void bootstrapDashboard();
     }
+    // Runs once per login; bootstrapDashboard is recreated every render by design.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoggedIn]);
 
   useEffect(() => {
@@ -104,6 +97,8 @@ export default function App() {
     }
 
     void loadStatement(statementAccountId);
+    // Reload when the selected account changes; loadStatement is recreated every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoggedIn, statementAccountId]);
 
   useEffect(() => {
@@ -1023,7 +1018,7 @@ export default function App() {
         </section>
 
         {statusMessage ? <div className="workspace-message">{statusMessage}</div> : null}
-        <div className="screen-stage" key={screenTransitionKey}>
+        <div className="screen-stage" key={currentScreen}>
           {renderCurrentScreen()}
         </div>
       </main>

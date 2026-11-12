@@ -20,8 +20,6 @@ export default [
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
-      // Reported as warnings until App.jsx is split up (see the refactor commits)
-      "react-hooks/set-state-in-effect": "warn",
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       "no-unused-vars": ["error", { varsIgnorePattern: "^[A-Z_]", argsIgnorePattern: "^_", caughtErrors: "none" }]
     }
