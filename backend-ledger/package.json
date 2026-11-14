@@ -12,7 +12,8 @@
     "dev": "npx nodemon server.js",
     "start": "node server.js",
     "test:coverage": "jest --runInBand --coverage",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "seed": "node scripts/seed.js"
   },
   "keywords": [
     "ledger",
