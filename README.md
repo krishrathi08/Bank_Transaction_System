@@ -39,7 +39,7 @@ More screens: [login](docs/screenshots/login.png), [accounts](docs/screenshots/a
 
 ## Quick start
 
-Prerequisites: Node.js 20 or newer and a MongoDB **replica set** (a free [Atlas](https://www.mongodb.com/atlas) cluster works; a plain standalone `mongod` does not support transactions).
+Prerequisites: Node.js 20 or newer (`.nvmrc` pins 22) and a MongoDB **replica set** (a free [Atlas](https://www.mongodb.com/atlas) cluster works; a plain standalone `mongod` does not support transactions).
 
 ```bash
 git clone https://github.com/krishrathi08/Bank_Transaction_System.git
@@ -102,12 +102,21 @@ docs/              Architecture, API reference, deployment guide, screenshots
 - [Architecture and transaction flow](docs/ARCHITECTURE.md)
 - [API reference](docs/API.md)
 - [Deployment guide](docs/DEPLOYMENT.md)
+- [Contributing guide](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 - [Changelog](CHANGELOG.md)
+
+## Known limitations
+
+This is a learning project, not a licensed banking system. Beyond the demo `/deposit` route (below), note that rate limiting is in memory and per process, ledger immutability is enforced by the application rather than database permissions, and the web app keeps the token in `localStorage`. The full list is in [SECURITY.md](SECURITY.md).
 
 ## A note on `/deposit`
 
 `POST /api/transactions/deposit` lets any signed-in user add funds to their own account. That is deliberate: it is how the demo gets money into a fresh account, standing in for a real payment gateway. Remove or lock it down before using this code for anything real.
+
+## Contributing
+
+Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Please report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
