@@ -41,6 +41,12 @@ async function updateAccountStatusController(req, res) {
     const { accountId } = req.params
     const { status } = req.body
 
+    if (![ "ACTIVE", "FROZEN", "CLOSED" ].includes(status)) {
+        return res.status(400).json({
+            message: "Status must be ACTIVE, FROZEN or CLOSED"
+        })
+    }
+
     const account = await accountModel.findByIdAndUpdate(
         accountId,
         { status },

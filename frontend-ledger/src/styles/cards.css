@@ -1,0 +1,163 @@
+/* Cyber holographic credit cards */
+.cyber-card-wrapper {
+  perspective: 1000px;
+}
+
+.cyber-card {
+  position: relative;
+  width: 100%;
+  height: 228px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  padding: 24px;
+  background: linear-gradient(135deg, rgba(30, 24, 54, 0.9) 0%, rgba(12, 10, 20, 0.98) 100%);
+  border: 1px solid rgba(139, 92, 246, 0.22);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.4s cubic-bezier(0.165, 0.84, 0.44, 1), box-shadow 0.4s ease, border-color 0.4s ease;
+  cursor: pointer;
+  transform-style: preserve-3d;
+  will-change: transform, box-shadow;
+}
+
+.cyber-card:hover {
+  transform: translateY(-8px) rotateY(10deg) rotateX(4deg);
+  border-color: var(--gold);
+  box-shadow: 
+    0 30px 60px rgba(0, 0, 0, 0.7), 
+    var(--gold-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.cyber-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.08) 40%,
+    rgba(251, 191, 36, 0.06) 50%,
+    rgba(139, 92, 246, 0.08) 60%,
+    transparent 70%
+  );
+  background-size: 200% 200%;
+  background-position: 0% 0%;
+  pointer-events: none;
+  mix-blend-mode: color-dodge;
+  transition: background-position 0.6s ease;
+}
+
+.cyber-card:hover::after {
+  animation: holoShimmer 2.5s infinite alternate;
+}
+
+@keyframes holoShimmer {
+  0% { background-position: 0% 0%; }
+  100% { background-position: 100% 100%; }
+}
+
+.cyber-card-chip {
+  width: 44px;
+  height: 34px;
+  background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%);
+  border-radius: 6px;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 0 10px rgba(251, 191, 36, 0.3);
+}
+
+.cyber-card-chip::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px dashed rgba(0, 0, 0, 0.25);
+  border-radius: 4px;
+}
+
+.cyber-card-chip-line-x {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.cyber-card-chip-line-y {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.cyber-card-contactless {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  color: rgba(255, 255, 255, 0.35);
+  display: flex;
+  gap: 3px;
+}
+
+.cyber-card-contactless span {
+  display: inline-block;
+  width: 2px;
+  background: currentColor;
+  border-radius: 99px;
+}
+
+.cyber-card-contactless span:nth-child(1) { height: 8px; }
+.cyber-card-contactless span:nth-child(2) { height: 12px; }
+.cyber-card-contactless span:nth-child(3) { height: 16px; }
+.cyber-card-contactless span:nth-child(4) { height: 20px; }
+
+.cyber-card-info {
+  margin-top: auto;
+}
+
+.cyber-card-number {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.25rem;
+  letter-spacing: 0.16em;
+  color: #fff;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  margin-bottom: 16px;
+}
+
+.cyber-card-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+.cyber-card-label {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  color: var(--text-3);
+  letter-spacing: 0.1em;
+  margin-bottom: 2px;
+}
+
+.cyber-card-val {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.cyber-card-logo {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 1.15rem;
+  font-weight: 800;
+  font-style: italic;
+  background: linear-gradient(135deg, var(--gold), var(--rose));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}

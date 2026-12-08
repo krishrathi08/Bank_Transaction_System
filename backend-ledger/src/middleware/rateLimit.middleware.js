@@ -1,7 +1,7 @@
 const ipRequests = new Map()
 
 // Periodically clean up old IP records to prevent memory growth
-setInterval(() => {
+const cleanupTimer = setInterval(() => {
     const now = Date.now()
     for (const [ip, requests] of ipRequests.entries()) {
         const activeRequests = requests.filter(timestamp => now - timestamp < 10 * 60 * 1000)
@@ -12,10 +12,14 @@ setInterval(() => {
         }
     }
 }, 5 * 60 * 1000)
+// Do not keep the process alive (tests, graceful shutdown) just for cleanup
+cleanupTimer.unref()
 
 function rateLimiter({ windowMs = 60 * 1000, max = 30, message = "Too many requests, please try again later." } = {}) {
     return function (req, res, next) {
-        const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress
+        // req.ip honours the "trust proxy" setting, so a client cannot choose its own bucket
+        // by sending an X-Forwarded-For header
+        const ip = req.ip || req.socket.remoteAddress
         const now = Date.now()
 
         if (!ipRequests.has(ip)) {
@@ -35,5 +39,8 @@ function rateLimiter({ windowMs = 60 * 1000, max = 30, message = "Too many reque
         next()
     }
 }
+
+// Lets tests start each case with empty buckets (all requests share one IP in supertest)
+rateLimiter.reset = () => ipRequests.clear()
 
 module.exports = rateLimiter

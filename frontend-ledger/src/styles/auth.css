@@ -1,0 +1,73 @@
+/* Auth section */
+.auth-shell {
+  position: relative;
+  width: min(1360px, calc(100% - 36px));
+  margin: 0 auto;
+  min-height: 100vh;
+  padding: 18px 0 24px;
+  display: grid;
+  grid-template-columns: 1.18fr 0.82fr;
+  gap: 22px;
+  align-items: stretch;
+  isolation: isolate;
+}
+
+.auth-noise,
+.shell-glow,
+.workspace-orb {
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(48px);
+  pointer-events: none;
+}
+
+.auth-noise,
+.shell-glow {
+  z-index: -1;
+  opacity: 0.86;
+  animation: floatOrb 14s ease-in-out infinite;
+}
+
+.auth-noise-left,
+.shell-glow-left {
+  width: 28rem;
+  height: 28rem;
+  left: -10rem;
+  top: -4rem;
+  background: rgba(139, 92, 246, 0.16);
+}
+
+.auth-noise-right,
+.shell-glow-right {
+  width: 22rem;
+  height: 22rem;
+  right: -7rem;
+  bottom: 2rem;
+  background: rgba(251, 191, 36, 0.1);
+  animation-delay: -5s;
+}
+
+.auth-hero,
+.auth-card,
+.sidebar,
+.workspace-header,
+.workspace-message,
+.metric-card,
+.panel-card,
+.ribbon-card,
+.spotlight-panel {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 18%),
+    linear-gradient(180deg, rgba(9, 7, 15, 0.94), rgba(4, 3, 7, 0.9));
+  box-shadow: var(--shadow-xl);
+}
+
+.sidebar,
+.workspace-header,
+.workspace-message {
+  backdrop-filter: blur(10px);
+}

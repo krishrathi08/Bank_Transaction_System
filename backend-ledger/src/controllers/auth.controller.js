@@ -1,3 +1,4 @@
+const crypto = require("crypto")
 const userModel = require("../models/user.model")
 const jwt = require("jsonwebtoken")
 const emailService = require("../services/email.service")
@@ -19,10 +20,17 @@ function getGoogleClient() {
     return new OAuth2Client(process.env.GOOGLE_CLIENT_ID)
 }
 
+const authCookieOptions = {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: 3 * 24 * 60 * 60 * 1000
+}
+
 function issueAuthResponse(res, user, statusCode = 200) {
     const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, { expiresIn: "3d" })
 
-    res.cookie("token", token)
+    res.cookie("token", token, authCookieOptions)
 
     return res.status(statusCode).json({
         user: {
@@ -193,8 +201,10 @@ async function userLogoutController(req, res) {
         token: token
     })
 
-    res.clearCookie("token")
-    res.clearCookie("token", { httpOnly: true, sameSite: "lax" })
+    // clearCookie needs the same attributes the cookie was set with, minus maxAge
+    const clearOptions = { ...authCookieOptions }
+    delete clearOptions.maxAge
+    res.clearCookie("token", clearOptions)
 
     res.status(200).json({
         message: "User logged out successfully"
@@ -214,8 +224,6 @@ async function forgotPasswordController(req, res) {
     if (!user) {
         return res.status(200).json({ message: "If that email exists in our records, a reset link has been sent." })
     }
-
-    const crypto = require("crypto")
     const token = crypto.randomBytes(20).toString("hex")
 
     user.resetPasswordToken = token

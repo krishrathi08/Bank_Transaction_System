@@ -1,13 +1,20 @@
 const express = require("express")
 const cookieParser = require("cookie-parser")
+const helmet = require("helmet")
 const { getDBStatus } = require("./config/db")
+const { notFoundMiddleware, errorMiddleware } = require("./middleware/error.middleware")
 
 
 
 const app = express()
 
+// Render and Vercel put a reverse proxy in front of the API; trust its X-Forwarded-* headers
+// (one hop) so req.ip is the real client address. Override with TRUST_PROXY if needed.
+app.set("trust proxy", process.env.TRUST_PROXY === undefined ? 1 : Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY)
 
-app.use(express.json())
+
+app.use(helmet())
+app.use(express.json({ limit: "100kb" }))
 app.use(cookieParser())
 
 /**
@@ -44,5 +51,8 @@ app.use("/api/beneficiaries", beneficiaryRoutes)
 app.use("/api/schedules", scheduledPaymentRoutes)
 app.use("/api/admin", adminRoutes)
 app.use("/api/reports", reportRoutes)
+
+app.use(notFoundMiddleware)
+app.use(errorMiddleware)
 
 module.exports = app

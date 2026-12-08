@@ -30,6 +30,14 @@ const accountSchema = new mongoose.Schema({
         type: String,
         required: [ true, "Currency is required for creating an account" ],
         default: "INR"
+    },
+    // Bumped inside every debit transaction. Two concurrent debits on the same account then
+    // write the same document, so MongoDB aborts one with a write conflict and it re-checks
+    // the balance after retrying. This is what prevents double spending.
+    ledgerVersion: {
+        type: Number,
+        default: 0,
+        select: false
     }
 }, {
     timestamps: true
@@ -37,17 +45,15 @@ const accountSchema = new mongoose.Schema({
 
 accountSchema.index({ user: 1, status: 1 })
 
-accountSchema.pre("validate", function (next) {
+// Mongoose 9 removed the next() callback from middleware; hooks are plain (async) functions now
+accountSchema.pre("validate", function () {
     if (!this.accountNumber) {
         this.accountNumber = String(Date.now()).slice(-6) + String(Math.floor(1000 + Math.random() * 9000))
     }
-
-    next()
 })
 
-accountSchema.methods.getBalance = async function () {
-
-    const balanceData = await ledgerModel.aggregate([
+accountSchema.methods.getBalance = async function (session = null) {
+    const aggregation = ledgerModel.aggregate([
         { $match: { account: this._id } },
         {
             $group: {
@@ -79,6 +85,12 @@ accountSchema.methods.getBalance = async function () {
             }
         }
     ])
+
+    if (session) {
+        aggregation.session(session)
+    }
+
+    const balanceData = await aggregation
 
     if (balanceData.length === 0) {
         return 0

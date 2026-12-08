@@ -4,6 +4,14 @@ const accountModel = require("../models/account.model")
 const ledgerModel = require("../models/ledger.model")
 const beneficiaryModel = require("../models/beneficiary.model")
 
+class LedgerError extends Error {
+    constructor(message, code) {
+        super(message)
+        this.name = "LedgerError"
+        this.code = code
+    }
+}
+
 function addDays(date, days) {
     const nextDate = new Date(date)
     nextDate.setDate(nextDate.getDate() + days)
@@ -105,13 +113,6 @@ async function executeTransaction({
         throw new Error("Destination account must be active")
     }
 
-    if (fromAccount) {
-        const balance = await fromAccount.getBalance()
-        if (balance < amount) {
-            throw new Error(`Insufficient balance. Current balance is ${balance}. Requested amount is ${amount}`)
-        }
-    }
-
     const flagReason = type === "TRANSFER"
         ? await deriveFraudFlag({
             userId: initiatedBy,
@@ -120,57 +121,141 @@ async function executeTransaction({
         })
         : ""
 
-    const session = await mongoose.startSession()
-    session.startTransaction()
-
     try {
-        const transaction = (await transactionModel.create([ {
-            initiatedBy,
-            fromAccount: fromAccountId,
-            toAccount: toAccountId,
-            amount,
-            note,
-            type,
-            source,
-            idempotencyKey,
-            status: "PENDING",
-            flagged: Boolean(flagReason),
-            flagReason
-        } ], { session }))[ 0 ]
+        // connection.transaction retries on transient errors such as write conflicts, so a
+        // losing concurrent debit runs again and sees the winner's ledger entries.
+        const transaction = await mongoose.connection.transaction(async (session) => {
+            if (fromAccountId) {
+                // Serialise debits on this account (see ledgerVersion on the account model)
+                await accountModel.updateOne(
+                    { _id: fromAccountId },
+                    { $inc: { ledgerVersion: 1 } },
+                    { session }
+                )
 
-        if (fromAccountId) {
-            await ledgerModel.create([ {
-                account: fromAccountId,
+                const balance = await fromAccount.getBalance(session)
+                if (balance < amount) {
+                    throw new Error(`Insufficient balance. Current balance is ${balance}. Requested amount is ${amount}`)
+                }
+            }
+
+            const created = (await transactionModel.create([ {
+                initiatedBy,
+                fromAccount: fromAccountId,
+                toAccount: toAccountId,
                 amount,
-                transaction: transaction._id,
-                type: "DEBIT"
-            } ], { session })
-        }
+                note,
+                type,
+                source,
+                idempotencyKey,
+                status: "PENDING",
+                flagged: Boolean(flagReason),
+                flagReason
+            } ], { session }))[ 0 ]
 
-        if (toAccountId) {
-            await ledgerModel.create([ {
-                account: toAccountId,
-                amount,
-                transaction: transaction._id,
-                type: "CREDIT"
-            } ], { session })
-        }
+            if (fromAccountId) {
+                await ledgerModel.create([ {
+                    account: fromAccountId,
+                    amount,
+                    transaction: created._id,
+                    type: "DEBIT"
+                } ], { session })
+            }
 
-        transaction.status = "COMPLETED"
-        await transaction.save({ session })
+            if (toAccountId) {
+                await ledgerModel.create([ {
+                    account: toAccountId,
+                    amount,
+                    transaction: created._id,
+                    type: "CREDIT"
+                } ], { session })
+            }
 
-        await session.commitTransaction()
-        await session.endSession()
+            created.status = "COMPLETED"
+            await created.save({ session })
+
+            return created
+        })
 
         return {
             transaction,
             duplicate: false
         }
     } catch (error) {
-        await session.abortTransaction()
-        await session.endSession()
+        // Two requests with the same idempotency key raced past the earlier lookup; the unique
+        // index let only one win, so return the winner's result.
+        if (error.code === 11000) {
+            const winner = await transactionModel.findOne({ idempotencyKey })
+            if (winner) {
+                return {
+                    transaction: winner,
+                    duplicate: true
+                }
+            }
+        }
+
         throw error
     }
+}
+
+/**
+ * Completes a transfer that is waiting for OTP confirmation (status PENDING_OTP).
+ * Runs the status change, balance check and ledger writes in one database transaction, so a
+ * transfer cannot be confirmed twice or overdraw the source account. Throws LedgerError.
+ */
+async function confirmPendingTransfer({ transactionId, initiatedBy }) {
+    return mongoose.connection.transaction(async (session) => {
+        const pending = await transactionModel.findOneAndUpdate(
+            { _id: transactionId, initiatedBy, status: "PENDING_OTP" },
+            { status: "PENDING" },
+            { session, returnDocument: "after" }
+        )
+
+        if (!pending) {
+            throw new LedgerError("Transaction not found or already verified", "NOT_PENDING")
+        }
+
+        const fromAccount = await accountModel.findById(pending.fromAccount).session(session)
+        const toAccount = await accountModel.findById(pending.toAccount).session(session)
+
+        if (!fromAccount || !toAccount) {
+            throw new LedgerError("Source or destination account not found", "ACCOUNT_NOT_FOUND")
+        }
+
+        if (fromAccount.status !== "ACTIVE" || toAccount.status !== "ACTIVE") {
+            throw new LedgerError("Accounts must be active to complete transfer", "ACCOUNT_INACTIVE")
+        }
+
+        await accountModel.updateOne(
+            { _id: fromAccount._id },
+            { $inc: { ledgerVersion: 1 } },
+            { session }
+        )
+
+        const balance = await fromAccount.getBalance(session)
+        if (balance < pending.amount) {
+            throw new LedgerError("Insufficient balance to complete transaction", "INSUFFICIENT_FUNDS")
+        }
+
+        await ledgerModel.create([ {
+            account: fromAccount._id,
+            amount: pending.amount,
+            transaction: pending._id,
+            type: "DEBIT"
+        } ], { session })
+
+        await ledgerModel.create([ {
+            account: toAccount._id,
+            amount: pending.amount,
+            transaction: pending._id,
+            type: "CREDIT"
+        } ], { session })
+
+        pending.status = "COMPLETED"
+        await pending.save({ session })
+
+        return pending
+    })
 }
 
 function computeNextRunAt(currentDate, frequency) {
@@ -186,6 +271,8 @@ function computeNextRunAt(currentDate, frequency) {
 }
 
 module.exports = {
+    LedgerError,
     executeTransaction,
+    confirmPendingTransfer,
     computeNextRunAt
 }
