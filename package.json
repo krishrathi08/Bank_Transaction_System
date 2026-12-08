@@ -10,7 +10,7 @@
     "start": "node backend-ledger/server.js"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "concurrently": "^10.1.0"
   },
   "description": "Banking ledger demo: React frontend and Express + MongoDB backend with an immutable double-entry ledger",
   "engines": {
